@@ -54,7 +54,7 @@ jobs:
           [IO.File]::WriteAllText("installer/dist/ThemeForgeInstaller.exe.sha256", "$hash  ThemeForgeInstaller.exe`n")
           "HASH=$hash" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
 
-      - uses: actions/attest-build-provenance@v3
+      - uses: actions/attest-build-provenance@v4
         with:
           subject-path: installer/dist/ThemeForgeInstaller.exe
 
