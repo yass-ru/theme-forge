@@ -91,6 +91,8 @@ def main():
     zpath = os.path.join(WORK, "payload.zip")
     with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for name in sorted(os.listdir(payload)):
+            if name == "README.md":  # build notes for people, not something to install
+                continue
             z.write(os.path.join(payload, name), name)
 
     exe = os.path.join(OUT, "ThemeForgeInstaller.exe")

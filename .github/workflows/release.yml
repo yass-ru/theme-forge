@@ -50,7 +50,8 @@ jobs:
           python -m pip install --disable-pip-version-check pillow
           python installer/build.py
           $hash = (Get-FileHash installer/dist/ThemeForgeInstaller.exe -Algorithm SHA256).Hash.ToLower()
-          "$hash  ThemeForgeInstaller.exe" | Out-File -Encoding ascii installer/dist/ThemeForgeInstaller.exe.sha256
+          # LF line ending, so `sha256sum -c` works on Linux and macOS too
+          [IO.File]::WriteAllText("installer/dist/ThemeForgeInstaller.exe.sha256", "$hash  ThemeForgeInstaller.exe`n")
           "HASH=$hash" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
 
       - uses: actions/attest-build-provenance@v3
