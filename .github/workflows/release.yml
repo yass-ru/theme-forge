@@ -1,0 +1,77 @@
+# Builds ThemeForgeInstaller.exe from the public code and publishes it as a GitHub Release.
+# Runs when a version tag like v1.0.0 is pushed. Nobody's own PC is involved, so anyone can
+# check that the download really comes from this code (checksum + GitHub's build attestation).
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write      # create the release
+  id-token: write      # sign the build attestation
+  attestations: write
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Build Vencord with ThemeEngine
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $commit = (Get-Content vencord-plugin/VENCORD_COMMIT -Raw).Trim()
+          git clone --filter=blob:none https://github.com/Vendicated/Vencord.git vencord-src
+          git -C vencord-src checkout $commit
+          Copy-Item -Recurse vencord-plugin/themeEngine vencord-src/src/userplugins/themeEngine
+          Push-Location vencord-src
+          pnpm install --frozen-lockfile
+          pnpm build --standalone --disable-updater
+          Pop-Location
+          foreach ($f in "patcher.js", "preload.js", "renderer.js", "renderer.css",
+                         "patcher.js.LEGAL.txt", "preload.js.LEGAL.txt", "renderer.js.LEGAL.txt") {
+            if (Test-Path "vencord-src/dist/$f") { Copy-Item "vencord-src/dist/$f" installer/payload/ }
+          }
+
+      - name: Build the installer
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          python -m pip install --disable-pip-version-check pillow
+          python installer/build.py
+          $hash = (Get-FileHash installer/dist/ThemeForgeInstaller.exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  ThemeForgeInstaller.exe" | Out-File -Encoding ascii installer/dist/ThemeForgeInstaller.exe.sha256
+          "HASH=$hash" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+
+      - uses: actions/attest-build-provenance@v3
+        with:
+          subject-path: installer/dist/ThemeForgeInstaller.exe
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $notes = @"
+          Download **ThemeForgeInstaller.exe** below, open it and press Install.
+
+          Windows may say it "protected your PC" because the file isn't code-signed: click **More info → Run anyway**.
+
+          **SHA-256:** ``$env:HASH``
+
+          Built by GitHub Actions from commit $env:GITHUB_SHA with Vencord $((Get-Content vencord-plugin/VENCORD_COMMIT -Raw).Trim()).
+          Check it yourself: ``gh attestation verify ThemeForgeInstaller.exe --repo $env:GITHUB_REPOSITORY``
+          "@
+          gh release create $env:GITHUB_REF_NAME `
+            installer/dist/ThemeForgeInstaller.exe installer/dist/ThemeForgeInstaller.exe.sha256 `
+            --verify-tag --title "Theme Forge $env:GITHUB_REF_NAME" --notes $notes

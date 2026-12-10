@@ -1,0 +1,21 @@
+# dependencies and build output
+node_modules
+dist
+*.local
+*.tsbuildinfo
+
+# the installer is built by GitHub Actions and published on the Releases page, never committed
+installer/build
+installer/dist
+installer/payload/*
+!installer/payload/README.md
+public/ThemeForgeInstaller.exe
+
+# editor and OS clutter
+.vscode
+.idea
+.DS_Store
+Thumbs.db
+*.log
+.env
+.env.*
